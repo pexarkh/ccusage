@@ -3,9 +3,11 @@
 # Files Modified
 
 1. `apps/ccusage/src/_shared-args.ts`
+
 - Added markdown flag to shared CLI arguments
 
 2. `packages/terminal/src/table.ts`
+
 - Added createMarkdownTable() - Creates markdown table from headers/rows
 - Added formatMarkdownUsageRows() - Formats usage data for markdown
 - Added formatMarkdownTotalsRow() - Formats totals with bold styling
@@ -13,6 +15,7 @@
 - Added supporting types: MarkdownTableConfig, MarkdownUsageRow, MarkdownModelBreakdown
 
 3. Command files updated:
+
 - daily.ts - Markdown output with breakdown support
 - monthly.ts - Markdown output with breakdown support
 - session.ts - Markdown output with Last Activity column

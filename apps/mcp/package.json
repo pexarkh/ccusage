@@ -1,19 +1,19 @@
 {
 	"name": "@ccusage/mcp",
+	"type": "module",
 	"version": "17.2.1",
 	"description": "MCP server implementation for ccusage data",
+	"author": "ryoppippi",
+	"license": "MIT",
+	"funding": "https://github.com/ryoppippi/ccusage?sponsor=1",
 	"homepage": "https://github.com/ryoppippi/ccusage#readme",
-	"bugs": {
-		"url": "https://github.com/ryoppippi/ccusage/issues"
-	},
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/ryoppippi/ccusage.git"
 	},
-	"funding": "https://github.com/ryoppippi/ccusage?sponsor=1",
-	"license": "MIT",
-	"author": "ryoppippi",
-	"type": "module",
+	"bugs": {
+		"url": "https://github.com/ryoppippi/ccusage/issues"
+	},
 	"exports": {
 		".": "./src/index.ts",
 		"./package.json": "./package.json"
@@ -28,6 +28,9 @@
 		"README.md",
 		"dist"
 	],
+	"engines": {
+		"node": ">=20.19.4"
+	},
 	"scripts": {
 		"build": "tsdown",
 		"dev": "bun -b --watch ./src/index.ts",
@@ -61,9 +64,6 @@
 		"sort-package-json": "catalog:release",
 		"tsdown": "catalog:build",
 		"vitest": "catalog:testing"
-	},
-	"engines": {
-		"node": ">=20.19.4"
 	},
 	"publishConfig": {
 		"bin": {
