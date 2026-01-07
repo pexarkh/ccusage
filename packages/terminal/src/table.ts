@@ -568,6 +568,237 @@ export function addEmptySeparatorRow(table: ResponsiveTable, columnCount: number
 	table.push(emptyRow);
 }
 
+/**
+ * Configuration for markdown table formatting
+ */
+export type MarkdownTableConfig = {
+	/** Column headers */
+	headers: string[];
+	/** Column alignments (left, right, center) */
+	alignments?: TableCellAlign[];
+};
+
+/**
+ * Model breakdown data for markdown output
+ */
+export type MarkdownModelBreakdown = {
+	modelName: string;
+	inputTokens: number;
+	outputTokens: number;
+	cacheCreationTokens: number;
+	cacheReadTokens: number;
+	cost: number;
+};
+
+/**
+ * Standard usage data for markdown rows
+ */
+export type MarkdownUsageRow = {
+	/** Value for the first column (date, month, session, etc.) */
+	firstColumn: string;
+	/** Usage data */
+	data: UsageData;
+	/** Optional last activity value (for session reports) */
+	lastActivity?: string;
+	/** Optional model breakdowns for detailed output */
+	modelBreakdowns?: MarkdownModelBreakdown[];
+};
+
+/**
+ * Creates a markdown table from headers and rows
+ * @param config - Table configuration with headers and alignments
+ * @param rows - Array of row data (each row is an array of cell values)
+ * @returns Markdown table string
+ */
+export function createMarkdownTable(
+	config: MarkdownTableConfig,
+	rows: string[][],
+): string {
+	const { headers, alignments = [] } = config;
+
+	// Build header row
+	const headerRow = `| ${headers.join(' | ')} |`;
+
+	// Build separator row with alignments
+	const separatorCells = headers.map((_, index) => {
+		const align = alignments[index] ?? 'left';
+		if (align === 'right') {
+			return '---:';
+		}
+		if (align === 'center') {
+			return ':---:';
+		}
+		return '---';
+	});
+	const separatorRow = `| ${separatorCells.join(' | ')} |`;
+
+	// Build data rows
+	const dataRows = rows.map((row) => {
+		// Escape pipe characters in cell values and replace newlines with <br>
+		const escapedCells = row.map(cell =>
+			cell.replace(/\|/g, '\\|').replace(/\n/g, '<br>'),
+		);
+		return `| ${escapedCells.join(' | ')} |`;
+	});
+
+	return [headerRow, separatorRow, ...dataRows].join('\n');
+}
+
+/**
+ * Formats usage data rows for markdown output
+ * @param usageRows - Array of usage data rows
+ * @param options - Formatting options
+ * @param options.includeLastActivity - Whether to include last activity column
+ * @param options.includeBreakdown - Whether to include model breakdown rows
+ * @returns Array of string arrays ready for markdown table
+ */
+export function formatMarkdownUsageRows(
+	usageRows: MarkdownUsageRow[],
+	options: {
+		includeLastActivity?: boolean;
+		includeBreakdown?: boolean;
+	} = {},
+): string[][] {
+	const rows: string[][] = [];
+
+	for (const { firstColumn, data, lastActivity, modelBreakdowns } of usageRows) {
+		const totalTokens = data.inputTokens + data.outputTokens
+			+ data.cacheCreationTokens + data.cacheReadTokens;
+
+		const modelsDisplay = data.modelsUsed != null
+			? formatModelsDisplay(data.modelsUsed)
+			: '';
+
+		const row = [
+			firstColumn,
+			modelsDisplay,
+			formatNumber(data.inputTokens),
+			formatNumber(data.outputTokens),
+			formatNumber(data.cacheCreationTokens),
+			formatNumber(data.cacheReadTokens),
+			formatNumber(totalTokens),
+			formatCurrency(data.totalCost),
+		];
+
+		if (options.includeLastActivity ?? false) {
+			row.push(lastActivity ?? '');
+		}
+
+		rows.push(row);
+
+		// Add breakdown rows if requested
+		if ((options.includeBreakdown ?? false) && modelBreakdowns != null) {
+			for (const breakdown of modelBreakdowns) {
+				const breakdownTotalTokens = breakdown.inputTokens + breakdown.outputTokens
+					+ breakdown.cacheCreationTokens + breakdown.cacheReadTokens;
+
+				const breakdownRow = [
+					`  └─ ${formatModelNameForMarkdown(breakdown.modelName)}`,
+					'',
+					formatNumber(breakdown.inputTokens),
+					formatNumber(breakdown.outputTokens),
+					formatNumber(breakdown.cacheCreationTokens),
+					formatNumber(breakdown.cacheReadTokens),
+					formatNumber(breakdownTotalTokens),
+					formatCurrency(breakdown.cost),
+				];
+
+				if (options.includeLastActivity ?? false) {
+					breakdownRow.push('');
+				}
+
+				rows.push(breakdownRow);
+			}
+		}
+	}
+
+	return rows;
+}
+
+/**
+ * Formats a totals row for markdown output
+ * @param totals - Totals data
+ * @param includeLastActivity - Whether to include last activity column
+ * @returns String array for the totals row
+ */
+export function formatMarkdownTotalsRow(
+	totals: UsageData,
+	includeLastActivity = false,
+): string[] {
+	const totalTokens = totals.inputTokens + totals.outputTokens
+		+ totals.cacheCreationTokens + totals.cacheReadTokens;
+
+	const row = [
+		'**Total**',
+		'',
+		`**${formatNumber(totals.inputTokens)}**`,
+		`**${formatNumber(totals.outputTokens)}**`,
+		`**${formatNumber(totals.cacheCreationTokens)}**`,
+		`**${formatNumber(totals.cacheReadTokens)}**`,
+		`**${formatNumber(totalTokens)}**`,
+		`**${formatCurrency(totals.totalCost)}**`,
+	];
+
+	if (includeLastActivity) {
+		row.push('');
+	}
+
+	return row;
+}
+
+/**
+ * Gets standard usage report headers for markdown
+ * @param firstColumnName - Name for the first column
+ * @param includeLastActivity - Whether to include last activity column
+ * @returns Headers and alignments for markdown table
+ */
+export function getMarkdownUsageHeaders(
+	firstColumnName: string,
+	includeLastActivity = false,
+): MarkdownTableConfig {
+	const headers = [
+		firstColumnName,
+		'Models',
+		'Input',
+		'Output',
+		'Cache Create',
+		'Cache Read',
+		'Total Tokens',
+		'Cost (USD)',
+	];
+
+	const alignments: TableCellAlign[] = [
+		'left',
+		'left',
+		'right',
+		'right',
+		'right',
+		'right',
+		'right',
+		'right',
+	];
+
+	if (includeLastActivity) {
+		headers.push('Last Activity');
+		alignments.push('left');
+	}
+
+	return { headers, alignments };
+}
+
+/**
+ * Formats model name for markdown (same as table but without colors)
+ * @param modelName - Full model name
+ * @returns Shortened model name
+ */
+function formatModelNameForMarkdown(modelName: string): string {
+	const match = modelName.match(/claude-(\w+)-([\d-]+)-(\d{8})/);
+	if (match != null) {
+		return `${match[1]}-${match[2]}`;
+	}
+	return modelName;
+}
+
 if (import.meta.vitest != null) {
 	describe('ResponsiveTable', () => {
 		describe('compact mode behavior', () => {

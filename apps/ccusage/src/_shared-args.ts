@@ -35,6 +35,12 @@ export const sharedArgs = {
 		description: 'Output in JSON format',
 		default: false,
 	},
+	markdown: {
+		type: 'boolean',
+		short: 'M',
+		description: 'Output in Markdown table format',
+		default: false,
+	},
 	mode: {
 		type: 'enum',
 		short: 'm',

@@ -28,6 +28,12 @@
 							"markdownDescription": "Output in JSON format",
 							"default": false
 						},
+						"markdown": {
+							"type": "boolean",
+							"description": "Output in Markdown table format",
+							"markdownDescription": "Output in Markdown table format",
+							"default": false
+						},
 						"mode": {
 							"type": "string",
 							"enum": [
@@ -130,6 +136,12 @@
 									"type": "boolean",
 									"description": "Output in JSON format",
 									"markdownDescription": "Output in JSON format",
+									"default": false
+								},
+								"markdown": {
+									"type": "boolean",
+									"description": "Output in Markdown table format",
+									"markdownDescription": "Output in Markdown table format",
 									"default": false
 								},
 								"mode": {
@@ -247,6 +259,12 @@
 									"markdownDescription": "Output in JSON format",
 									"default": false
 								},
+								"markdown": {
+									"type": "boolean",
+									"description": "Output in Markdown table format",
+									"markdownDescription": "Output in Markdown table format",
+									"default": false
+								},
 								"mode": {
 									"type": "string",
 									"enum": [
@@ -344,6 +362,12 @@
 									"type": "boolean",
 									"description": "Output in JSON format",
 									"markdownDescription": "Output in JSON format",
+									"default": false
+								},
+								"markdown": {
+									"type": "boolean",
+									"description": "Output in Markdown table format",
+									"markdownDescription": "Output in Markdown table format",
 									"default": false
 								},
 								"mode": {
@@ -460,6 +484,12 @@
 									"markdownDescription": "Output in JSON format",
 									"default": false
 								},
+								"markdown": {
+									"type": "boolean",
+									"description": "Output in Markdown table format",
+									"markdownDescription": "Output in Markdown table format",
+									"default": false
+								},
 								"mode": {
 									"type": "string",
 									"enum": [
@@ -552,6 +582,12 @@
 									"type": "boolean",
 									"description": "Output in JSON format",
 									"markdownDescription": "Output in JSON format",
+									"default": false
+								},
+								"markdown": {
+									"type": "boolean",
+									"description": "Output in Markdown table format",
+									"markdownDescription": "Output in Markdown table format",
 									"default": false
 								},
 								"mode": {

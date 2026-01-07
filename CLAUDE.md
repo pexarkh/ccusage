@@ -6,9 +6,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a monorepo containing multiple packages. For package-specific guidance, refer to the individual CLAUDE.md files:
 
-- **Main CLI Package**: @apps/ccusage/CLAUDE.md - Core ccusage CLI tool and library
-- **MCP Server Package**: @apps/mcp/CLAUDE.md - MCP server implementation for ccusage data
-- **Documentation**: @docs/CLAUDE.md - VitePress-based documentation website
+**Apps (bundled CLIs):**
+
+- **Main CLI Package**: apps/ccusage/CLAUDE.md - Core ccusage CLI tool and library
+- **Codex CLI Package**: apps/codex/CLAUDE.md - OpenAI Codex usage analyzer
+- **MCP Server Package**: apps/mcp/CLAUDE.md - MCP server implementation for ccusage data
+
+**Shared Packages (internal libraries):**
+
+- **Internal Utilities**: packages/internal/CLAUDE.md - Shared pricing, logging, and formatting utilities
+- **Terminal Utilities**: packages/terminal/CLAUDE.md - Table formatting and terminal helpers
+
+**Documentation:**
+
+- **Documentation**: docs/CLAUDE.md - VitePress-based documentation website
 
 Each package has its own development commands, dependencies, and specific guidelines. Always check the relevant package's CLAUDE.md when working within that package directory.
 
@@ -21,6 +32,8 @@ All projects under `apps/` ship as bundled CLIs/binaries. Treat their runtime de
 **Testing and Quality:**
 
 - `pnpm run test` - Run all tests (using vitest via pnpm, watch mode disabled)
+- `pnpm run test -- path/to/file.ts` - Run tests in a specific file
+- `pnpm run test -- -t "test name"` - Run tests matching a pattern
 - Lint code using ESLint MCP server (available via Claude Code tools)
 - `pnpm run format` - Format code with ESLint (writes changes)
 - `pnpm typecheck` - Type check with TypeScript

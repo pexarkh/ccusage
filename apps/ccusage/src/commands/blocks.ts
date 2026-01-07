@@ -1,6 +1,6 @@
 import type { SessionBlock } from '../_session-blocks.ts';
 import process from 'node:process';
-import { formatCurrency, formatModelsDisplayMultiline, formatNumber, ResponsiveTable } from '@ccusage/terminal/table';
+import { createMarkdownTable, formatCurrency, formatModelsDisplay, formatModelsDisplayMultiline, formatNumber, ResponsiveTable } from '@ccusage/terminal/table';
 import { Result } from '@praha/byethrow';
 import { define } from 'gunshi';
 import pc from 'picocolors';
@@ -92,6 +92,57 @@ function formatModels(models: string[]): string {
 }
 
 /**
+ * Formats the list of models for markdown output (comma-separated, no colors)
+ * @param models - Array of model names
+ * @returns Formatted model names string
+ */
+function formatModelsForMarkdown(models: string[]): string {
+	if (models.length === 0) {
+		return '-';
+	}
+	return formatModelsDisplay(models);
+}
+
+/**
+ * Formats the time display for a session block in markdown (no colors)
+ * @param block - Session block to format
+ * @param locale - Locale for date/time formatting
+ * @returns Formatted time string with duration and status information
+ */
+function formatBlockTimeMarkdown(block: SessionBlock, locale?: string): string {
+	const start = block.startTime.toLocaleString(locale);
+
+	if (block.isGap ?? false) {
+		const end = block.endTime.toLocaleString(locale);
+		const duration = Math.round((block.endTime.getTime() - block.startTime.getTime()) / (1000 * 60 * 60));
+		return `${start} - ${end} (${duration}h gap)`;
+	}
+
+	const duration = block.actualEndTime != null
+		? Math.round((block.actualEndTime.getTime() - block.startTime.getTime()) / (1000 * 60))
+		: 0;
+
+	if (block.isActive) {
+		const now = new Date();
+		const elapsed = Math.round((now.getTime() - block.startTime.getTime()) / (1000 * 60));
+		const remaining = Math.round((block.endTime.getTime() - now.getTime()) / (1000 * 60));
+		const elapsedHours = Math.floor(elapsed / 60);
+		const elapsedMins = elapsed % 60;
+		const remainingHours = Math.floor(remaining / 60);
+		const remainingMins = remaining % 60;
+
+		return `${start} (${elapsedHours}h ${elapsedMins}m elapsed, ${remainingHours}h ${remainingMins}m remaining)`;
+	}
+
+	const hours = Math.floor(duration / 60);
+	const mins = duration % 60;
+	if (hours > 0) {
+		return `${start} (${hours}h ${mins}m)`;
+	}
+	return `${start} (${mins}m)`;
+}
+
+/**
  * Parses token limit argument, supporting 'max' keyword
  * @param value - Token limit string value
  * @param maxFromAll - Maximum token count found in all blocks
@@ -153,7 +204,8 @@ export const blocksCommand = define({
 
 		// --jq implies --json
 		const useJson = mergedOptions.json || mergedOptions.jq != null;
-		if (useJson) {
+		const useMarkdown = Boolean(mergedOptions.markdown);
+		if (useJson || useMarkdown) {
 			logger.level = 0;
 		}
 
@@ -177,6 +229,9 @@ export const blocksCommand = define({
 		if (blocks.length === 0) {
 			if (useJson) {
 				log(JSON.stringify({ blocks: [] }));
+			}
+			else if (useMarkdown) {
+				log('');
 			}
 			else {
 				logger.warn('No Claude usage data found.');
@@ -311,6 +366,98 @@ export const blocksCommand = define({
 			else {
 				log(JSON.stringify(jsonOutput, null, 2));
 			}
+		}
+		else if (useMarkdown) {
+			// Markdown table output
+			const actualTokenLimit = parseTokenLimit(ctx.values.tokenLimit, maxTokensFromAll);
+
+			const headers = ['Block Start', 'Duration/Status', 'Models', 'Tokens'];
+			const alignments: ('left' | 'right' | 'center')[] = ['left', 'left', 'left', 'right'];
+
+			if (actualTokenLimit != null && actualTokenLimit > 0) {
+				headers.push('%');
+				alignments.push('right');
+			}
+
+			headers.push('Cost');
+			alignments.push('right');
+
+			const rows: string[][] = [];
+
+			for (const block of blocks) {
+				if (block.isGap ?? false) {
+					// Gap row
+					const row = [
+						formatBlockTimeMarkdown(block, ctx.values.locale),
+						'(inactive)',
+						'-',
+						'-',
+					];
+					if (actualTokenLimit != null && actualTokenLimit > 0) {
+						row.push('-');
+					}
+					row.push('-');
+					rows.push(row);
+				}
+				else {
+					const totalTokens = getTotalTokens(block.tokenCounts);
+					const status = block.isActive ? '**ACTIVE**' : '';
+
+					const row = [
+						formatBlockTimeMarkdown(block, ctx.values.locale),
+						status,
+						formatModelsForMarkdown(block.models),
+						formatNumber(totalTokens),
+					];
+
+					if (actualTokenLimit != null && actualTokenLimit > 0) {
+						const percentage = (totalTokens / actualTokenLimit) * 100;
+						row.push(`${percentage.toFixed(1)}%`);
+					}
+
+					row.push(formatCurrency(block.costUSD));
+					rows.push(row);
+
+					// Add REMAINING and PROJECTED rows for active blocks
+					if (block.isActive) {
+						if (actualTokenLimit != null && actualTokenLimit > 0) {
+							const currentTokens = getTotalTokens(block.tokenCounts);
+							const remainingTokens = Math.max(0, actualTokenLimit - currentTokens);
+							const remainingPercent = ((actualTokenLimit - currentTokens) / actualTokenLimit) * 100;
+
+							const remainingRow = [
+								`*(assuming ${formatNumber(actualTokenLimit)} token limit)*`,
+								'**REMAINING**',
+								'',
+								formatNumber(remainingTokens),
+								`${remainingPercent.toFixed(1)}%`,
+								'',
+							];
+							rows.push(remainingRow);
+						}
+
+						const projection = projectBlockUsage(block);
+						if (projection != null) {
+							const projectedRow = [
+								'*(assuming current burn rate)*',
+								'**PROJECTED**',
+								'',
+								formatNumber(projection.totalTokens),
+							];
+
+							if (actualTokenLimit != null && actualTokenLimit > 0) {
+								const percentage = (projection.totalTokens / actualTokenLimit) * 100;
+								projectedRow.push(`${percentage.toFixed(1)}%`);
+							}
+
+							projectedRow.push(formatCurrency(projection.totalCost));
+							rows.push(projectedRow);
+						}
+					}
+				}
+			}
+
+			log(createMarkdownTable({ headers, alignments }, rows));
 		}
 		else {
 			// Table output

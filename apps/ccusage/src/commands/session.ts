@@ -1,6 +1,6 @@
-import type { UsageReportConfig } from '@ccusage/terminal/table';
+import type { MarkdownUsageRow, UsageReportConfig } from '@ccusage/terminal/table';
 import process from 'node:process';
-import { addEmptySeparatorRow, createUsageReportTable, formatTotalsRow, formatUsageDataRow, pushBreakdownRows } from '@ccusage/terminal/table';
+import { addEmptySeparatorRow, createMarkdownTable, createUsageReportTable, formatMarkdownTotalsRow, formatMarkdownUsageRows, formatTotalsRow, formatUsageDataRow, getMarkdownUsageHeaders, pushBreakdownRows } from '@ccusage/terminal/table';
 import { Result } from '@praha/byethrow';
 import { define } from 'gunshi';
 import { loadConfig, mergeConfigWithArgs } from '../_config-loader-tokens.ts';
@@ -41,7 +41,8 @@ export const sessionCommand = define({
 
 		// --jq implies --json
 		const useJson = mergedOptions.json || mergedOptions.jq != null;
-		if (useJson) {
+		const useMarkdown = Boolean(mergedOptions.markdown);
+		if (useJson || useMarkdown) {
 			logger.level = 0;
 		}
 
@@ -72,6 +73,9 @@ export const sessionCommand = define({
 		if (sessionData.length === 0) {
 			if (useJson) {
 				log(JSON.stringify([]));
+			}
+			else if (useMarkdown) {
+				log('');
 			}
 			else {
 				logger.warn('No Claude usage data found.');
@@ -119,6 +123,42 @@ export const sessionCommand = define({
 			else {
 				log(JSON.stringify(jsonOutput, null, 2));
 			}
+		}
+		else if (useMarkdown) {
+			// Output Markdown table format
+			const headerConfig = getMarkdownUsageHeaders('Session', true);
+
+			// Build usage rows
+			const usageRows: MarkdownUsageRow[] = sessionData.map(data => ({
+				firstColumn: data.sessionId.split('-').slice(-2).join('-'),
+				data: {
+					inputTokens: data.inputTokens,
+					outputTokens: data.outputTokens,
+					cacheCreationTokens: data.cacheCreationTokens,
+					cacheReadTokens: data.cacheReadTokens,
+					totalCost: data.totalCost,
+					modelsUsed: data.modelsUsed,
+				},
+				lastActivity: data.lastActivity,
+				modelBreakdowns: data.modelBreakdowns,
+			}));
+
+			const dataRows = formatMarkdownUsageRows(usageRows, {
+				includeLastActivity: true,
+				includeBreakdown: ctx.values.breakdown,
+			});
+
+			// Add totals row
+			const totalsRow = formatMarkdownTotalsRow({
+				inputTokens: totals.inputTokens,
+				outputTokens: totals.outputTokens,
+				cacheCreationTokens: totals.cacheCreationTokens,
+				cacheReadTokens: totals.cacheReadTokens,
+				totalCost: totals.totalCost,
+			}, true);
+			dataRows.push(totalsRow);
+
+			log(createMarkdownTable(headerConfig, dataRows));
 		}
 		else {
 			// Print header
